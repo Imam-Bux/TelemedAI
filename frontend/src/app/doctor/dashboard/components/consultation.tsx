@@ -1,5 +1,6 @@
-'use client';
+﻿'use client';
 import React, { useState, useEffect, useCallback } from 'react';
+import ChatThread, { ChatMessageView } from '@/components/chat/ChatThread';
 
 interface Appointment {
     id: string | number;
@@ -218,6 +219,21 @@ export default function ConsultationComponent({ appointment, onBack }: Consultat
         }
     };
 
+    const chatMessages: ChatMessageView[] = messages.map((m) => {
+        const role = m.senderRole || m.sender_role || '';
+        return {
+            id: m.id,
+            senderRole: role,
+            senderName:
+                m.senderName ||
+                (role === 'doctor'
+                    ? 'Doctor'
+                    : patientContext?.full_name || patientContext?.name || patientContext?.fullName || 'Patient'),
+            message: m.message,
+            createdAt: m.createdAt || m.created_at,
+        };
+    });
+
     if (!appointment) return null;
 
     return (
@@ -332,54 +348,12 @@ export default function ConsultationComponent({ appointment, onBack }: Consultat
 
             <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex flex-col justify-between">
                 <h2 className="text-lg font-bold text-slate-800 mb-4">Live Chat</h2>
-                <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-4 mb-4 min-h-0">
-                    <div className="flex flex-col border border-emerald-200 bg-emerald-50/40 rounded-xl overflow-hidden">
-                        <div className="px-4 py-2 bg-emerald-100 flex items-center gap-2">
-                            <svg className="w-3.5 h-3.5 text-emerald-700" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M7 4a3 3 0 1 0 6 0 3 3 0 0 0-6 0Zm8 5a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm-8 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm6 2c-1.9 0-3 .8-4.3 1.9C9.3 14 9.9 16 7.5 16H4a1 1 0 0 1-1-1v-1c0-1.5 1.5-3 4-3 .8 0 1.5.1 2 .3M4.8 11c.8-.4 1.8-.7 2.9-.7.5 0 1 .1 1.5.2A6.6 6.6 0 0 1 7 9a3 3 0 0 0-2.2 2Zm12.2-1c-1.9 0-3 .8-4.3 1.9-.6.5-1.2 1-1.7 1.6.5.5.9 1.2 1.4 1.7.7.5 1.4.8 2.3.8H19a1 1 0 0 0 1-1v-1c0-1.5-1.5-3-3-3ZM10 5a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z" clipRule="evenodd"/></svg>
-                            <p className="text-xs font-bold text-emerald-800">Doctor Messages</p>
-                        </div>
-                        <div className="flex-1 overflow-y-auto space-y-3 p-3 ml-auto w-full">
-                            {messages.filter((msg) => (msg.senderRole || msg.sender_role) === 'doctor').map((msg, idx) => (
-                                <div key={idx} className="flex flex-col items-end">
-                                    <div className="max-w-[85%] px-3 py-2 rounded-xl text-sm text-white bg-emerald-600 rounded-tr-sm shadow-sm">
-                                        {msg.message}
-                                    </div>
-                                    <span className="text-[10px] text-slate-500 mt-1">
-                                        {msg.senderName || 'Doctor'} ·{' '}
-                                        {new Date(msg.createdAt || msg.created_at || Date.now()).toLocaleDateString()} ·{' '}
-                                        {new Date(msg.createdAt || msg.created_at || Date.now()).toLocaleTimeString()}
-                                    </span>
-                                </div>
-                            ))}
-                            {messages.filter((m) => (m.senderRole || m.sender_role) === 'doctor').length === 0 && (
-                                <p className="text-slate-400 text-xs text-center py-6">No doctor messages.</p>
-                            )}
-                        </div>
-                    </div>
-                    <div className="flex flex-col border border-blue-200 bg-blue-50/40 rounded-xl overflow-hidden">
-                        <div className="px-4 py-2 bg-blue-100 flex items-center gap-2">
-                            <svg className="w-3.5 h-3.5 text-blue-700" fill="currentColor" viewBox="0 0 20 20"><path d="M10 2a4 4 0 0 0-4 4v1H5v9h10V7h-1V6a4 4 0 0 0-4-4Zm-2 5V6a2 2 0 1 1 4 0v1H8Z"/></svg>
-                            <p className="text-xs font-bold text-blue-800">Patient Messages</p>
-                        </div>
-                        <div className="flex-1 overflow-y-auto space-y-3 p-3">
-                            {messages.filter((msg) => (msg.senderRole || msg.sender_role) === 'patient').map((msg, idx) => (
-                                <div key={idx} className="flex flex-col items-start">
-                                    <div className="max-w-[85%] px-3 py-2 rounded-xl text-sm bg-white border border-blue-200 text-slate-800 rounded-tl-sm shadow-sm">
-                                        {msg.message}
-                                    </div>
-                                    <span className="text-[10px] text-slate-500 mt-1">
-                                        {msg.senderName || patientContext?.full_name || patientContext?.name || 'Patient'} ·{' '}
-                                        {new Date(msg.createdAt || msg.created_at || Date.now()).toLocaleDateString()} ·{' '}
-                                        {new Date(msg.createdAt || msg.created_at || Date.now()).toLocaleTimeString()}
-                                    </span>
-                                </div>
-                            ))}
-                            {messages.filter((m) => (m.senderRole || m.sender_role) === 'patient').length === 0 && (
-                                <p className="text-slate-400 text-xs text-center py-6">No patient messages.</p>
-                            )}
-                        </div>
-                    </div>
-                </div>
+                <ChatThread
+                    className="flex-1 min-h-0 mb-4 border border-slate-200 rounded-xl bg-slate-50 overflow-hidden"
+                    messages={chatMessages}
+                    rightRole="doctor"
+                    emptyText="No messages yet."
+                />
                 <form onSubmit={handleSendMessage} className="flex gap-2">
                     <input
                         type="text"

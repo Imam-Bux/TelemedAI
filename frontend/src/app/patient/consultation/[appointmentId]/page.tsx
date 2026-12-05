@@ -1,8 +1,9 @@
-"use client"
+﻿"use client"
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { FaArrowLeft, FaUserMd, FaUser } from 'react-icons/fa';
+import { FaArrowLeft, FaUserMd } from 'react-icons/fa';
+import ChatThread, { ChatMessageView } from '@/components/chat/ChatThread';
 
 interface Message {
     id?: string;
@@ -90,6 +91,14 @@ export default function PatientConsultationPage() {
         }
     };
 
+    const chatMessages: ChatMessageView[] = messages.map((m) => ({
+        id: m.id,
+        senderRole: m.senderRole || '',
+        senderName: m.senderName || (m.senderRole === 'doctor' ? roomInfo?.doctor?.fullName || 'Doctor' : 'You'),
+        message: m.message,
+        createdAt: m.createdAt,
+    }));
+
     return (
         <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6 lg:px-8 text-secondary">
             <div className="max-w-3xl mx-auto">
@@ -133,57 +142,13 @@ export default function PatientConsultationPage() {
                             </p>
                         </div>
                     ) : (
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-6 bg-slate-50 h-[420px]">
-                            <div className="flex flex-col border border-emerald-200 bg-emerald-50/40 rounded-2xl overflow-hidden">
-                                <div className="px-4 py-2 bg-emerald-100 flex items-center gap-2">
-                                    <FaUserMd className="text-emerald-700 text-sm" />
-                                    <p className="text-xs font-bold text-emerald-800">Doctor</p>
-                                </div>
-                                <div className="flex-1 overflow-y-auto space-y-3 p-3">
-                                    {messages
-                                        .filter((msg) => msg.senderRole === 'doctor')
-                                        .map((msg, idx) => (
-                                            <div key={idx} className="flex flex-col">
-                                                <div className="px-3 py-2 rounded-xl text-sm leading-relaxed bg-white border border-emerald-200 text-slate-800 rounded-tl-sm shadow-sm">
-                                                    {msg.message}
-                                                </div>
-                                                <span className="text-[10px] text-slate-500 mt-1">
-                                                    {msg.senderName || 'Doctor'} ·{' '}
-                                                    {new Date(msg.createdAt || Date.now()).toLocaleDateString()} ·{' '}
-                                                    {new Date(msg.createdAt || Date.now()).toLocaleTimeString()}
-                                                </span>
-                                            </div>
-                                        ))}
-                                    {messages.filter((m) => m.senderRole === 'doctor').length === 0 && (
-                                        <p className="text-slate-400 text-xs text-center py-6">No doctor messages.</p>
-                                    )}
-                                </div>
-                            </div>
-                            <div className="flex flex-col border border-primary/30 bg-primary/5 rounded-2xl overflow-hidden">
-                                <div className="px-4 py-2 bg-primary/10 flex items-center gap-2">
-                                    <FaUser className="text-primary text-sm" />
-                                    <p className="text-xs font-bold text-secondary">Patient</p>
-                                </div>
-                                <div className="flex-1 overflow-y-auto space-y-3 p-3">
-                                    {messages
-                                        .filter((msg) => msg.senderRole === 'patient')
-                                        .map((msg, idx) => (
-                                            <div key={idx} className="flex flex-col">
-                                                <div className="px-3 py-2 rounded-xl text-sm leading-relaxed bg-primary text-secondary rounded-tr-sm shadow-sm">
-                                                    {msg.message}
-                                                </div>
-                                                <span className="text-[10px] text-slate-500 mt-1">
-                                                    {msg.senderName || 'Patient'} ·{' '}
-                                                    {new Date(msg.createdAt || Date.now()).toLocaleDateString()} ·{' '}
-                                                    {new Date(msg.createdAt || Date.now()).toLocaleTimeString()}
-                                                </span>
-                                            </div>
-                                        ))}
-                                    {messages.filter((m) => m.senderRole === 'patient').length === 0 && (
-                                        <p className="text-slate-400 text-xs text-center py-6">No patient messages.</p>
-                                    )}
-                                </div>
-                            </div>
+                        <div className="h-[420px] bg-slate-50">
+                            <ChatThread
+                                className="h-full"
+                                messages={chatMessages}
+                                rightRole="patient"
+                                emptyText="No messages yet. Start the conversation with your doctor."
+                            />
                         </div>
                     )}
 
@@ -208,3 +173,4 @@ export default function PatientConsultationPage() {
         </div>
     );
 }
+

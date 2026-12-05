@@ -1,6 +1,7 @@
 "use client"
 import React, { useState, useEffect, useCallback } from 'react';
-import { FaArrowLeft, FaComments, FaUserMd, FaUser } from 'react-icons/fa';
+import { FaArrowLeft, FaComments, FaUserMd, FaLock } from 'react-icons/fa';
+import ChatThread from '@/components/chat/ChatThread';
 
 interface ChatRoom {
     id: string;
@@ -26,9 +27,17 @@ interface ChatMessage {
 interface RoomDetail {
     id: string;
     appointment?: { date?: string; time?: string; status?: string };
-    patient?: { fullName?: string };
-    doctor?: { fullName?: string };
+    patient?: { fullName?: string; email?: string };
+    doctor?: { fullName?: string; email?: string };
 }
+
+const initials = (name?: string) =>
+    (name || '?')
+        .split(' ')
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part[0]?.toUpperCase())
+        .join('');
 
 export default function ChatView() {
     const [rooms, setRooms] = useState<ChatRoom[]>([]);
@@ -56,7 +65,7 @@ export default function ChatView() {
             } else {
                 setRooms(Array.isArray(data) ? data : []);
             }
-        } catch (err) {
+        } catch {
             setError('Server connection failed');
         } finally {
             if (!silent) {
@@ -86,10 +95,25 @@ export default function ChatView() {
             }
             setRoomDetail(data.room || null);
             setMessages(data.messages || []);
-        } catch (err) {
+        } catch {
             setError('Server connection failed');
         } finally {
             setDetailLoading(false);
+        }
+    }, []);
+
+    const refreshRoom = useCallback(async (roomId: string) => {
+        try {
+            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/chat/admin/room/${roomId}`, {
+                method: 'GET',
+                credentials: 'include'
+            });
+            const data = await res.json();
+            if (!res.ok || data?.error) return;
+            setRoomDetail(data.room || null);
+            setMessages(data.messages || []);
+        } catch {
+            /* keep the last good data on a transient failure */
         }
     }, []);
 
@@ -97,14 +121,20 @@ export default function ChatView() {
         const intervalId = window.setInterval(() => {
             loadRooms(true);
             if (selectedId) {
-                openRoom(selectedId).catch(() => {});
+                refreshRoom(selectedId).catch(() => {});
             }
         }, 10000);
         return () => window.clearInterval(intervalId);
-    }, [loadRooms, openRoom, selectedId]);
+    }, [loadRooms, refreshRoom, selectedId]);
+
+    const closeRoom = () => {
+        setSelectedId('');
+        setRoomDetail(null);
+        setMessages([]);
+    };
 
     return (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(260px,340px)_1fr] gap-6 lg:items-start">
             <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
                 <div className="flex justify-between items-center mb-4">
                     <h3 className="text-lg font-bold text-slate-800">All Chat Rooms</h3>
@@ -141,7 +171,7 @@ export default function ChatView() {
                                         {room.doctor?.fullName || 'Doctor'} & {room.patient?.fullName || 'Patient'}
                                     </p>
                                     <span className="text-[10px] text-slate-400">
-                                        {new Date(room.lastMessageAt || room.createdAt || '').toLocaleString()}
+                                        {new Date(room.lastMessageAt || room.createdAt || '').toLocaleDateString()}
                                     </span>
                                 </div>
                                 <p className="text-xs text-slate-500">
@@ -156,98 +186,57 @@ export default function ChatView() {
                 )}
             </div>
 
-            <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+            <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden flex flex-col h-[640px]">
                 {!selectedId ? (
                     <div className="h-full flex items-center justify-center">
                         <p className="text-slate-400 text-sm">Select a chat room to view the conversation.</p>
                     </div>
                 ) : (
                     <>
-                        <div className="flex items-center justify-between mb-4">
-                            <div className="flex items-center gap-3">
-                                <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary">
-                                    <FaUserMd />
+                        <div className="flex items-center justify-between px-5 py-3 border-b border-slate-100 bg-white">
+                            <div className="flex items-center gap-3 min-w-0">
+                                <div className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-sm shrink-0">
+                                    {initials(roomDetail?.doctor?.fullName)}
                                 </div>
-                                <div>
-                                    <p className="font-bold text-sm text-slate-800">
+                                <div className="min-w-0">
+                                    <p className="font-bold text-sm text-slate-800 truncate">
                                         {roomDetail?.doctor?.fullName || 'Doctor'}
                                     </p>
-                                    <p className="text-xs text-slate-400">
+                                    <p className="text-xs text-slate-400 truncate">
                                         with {roomDetail?.patient?.fullName || 'Patient'}
                                         {roomDetail?.appointment?.date
-                                            ? ` | ${roomDetail.appointment.date} ${roomDetail.appointment.time || ''}`
+                                            ? ` • ${roomDetail.appointment.date} ${roomDetail.appointment.time || ''}`
                                             : ''}
                                     </p>
                                 </div>
                             </div>
                             <button
-                                onClick={() => { setSelectedId(''); setRoomDetail(null); setMessages([]); }}
-                                className="text-xs text-blue-600 font-semibold hover:underline flex items-center gap-1"
+                                onClick={closeRoom}
+                                className="text-xs text-blue-600 font-semibold hover:underline flex items-center gap-1 shrink-0"
                             >
                                 <FaArrowLeft /> Close
                             </button>
                         </div>
 
-                        {detailLoading ? (
-                            <div className="h-[440px] flex items-center justify-center bg-slate-50 rounded-xl border border-slate-100">
-                                <p className="text-slate-500 text-sm">Loading messages...</p>
-                            </div>
-                        ) : messages.length === 0 ? (
-                            <div className="h-[440px] flex items-center justify-center bg-slate-50 rounded-xl border border-slate-100">
-                                <p className="text-slate-400 text-xs">No messages in this chat.</p>
-                            </div>
-                        ) : (
-                            <div className="h-[440px] grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div className="flex flex-col border border-emerald-200 bg-emerald-50/40 rounded-xl overflow-hidden">
-                                    <div className="px-4 py-2 bg-emerald-100 flex items-center gap-2">
-                                        <FaUserMd className="text-emerald-700 text-sm" />
-                                        <p className="text-xs font-bold text-emerald-800">Doctor</p>
-                                    </div>
-                                    <div className="flex-1 overflow-y-auto space-y-3 p-3">
-                                        {messages.filter((msg) => msg.senderRole === 'doctor').map((msg, idx) => (
-                                            <div key={idx} className="flex flex-col">
-                                                <div className="max-w-[85%] px-4 py-2 rounded-xl text-sm bg-white border border-emerald-200 text-slate-800 rounded-tl-sm shadow-sm">
-                                                    {msg.message}
-                                                </div>
-                                                <span className="flex items-center gap-1 text-[10px] text-slate-500 mt-1">
-                                                    <FaUserMd className="text-[9px]" />
-                                                    {msg.senderName || roomDetail?.doctor?.fullName || 'Doctor'} ·{' '}
-                                                    {new Date(msg.createdAt || '').toLocaleDateString()} ·{' '}
-                                                    {new Date(msg.createdAt || '').toLocaleTimeString()}
-                                                </span>
-                                            </div>
-                                        ))}
-                                        {messages.filter((m) => m.senderRole === 'doctor').length === 0 && (
-                                            <p className="text-slate-400 text-xs text-center py-6">No doctor messages.</p>
-                                        )}
-                                    </div>
+                        <div className="flex-1 min-h-0 bg-slate-50">
+                            {detailLoading ? (
+                                <div className="h-full flex items-center justify-center">
+                                    <p className="text-slate-500 text-sm">Loading messages...</p>
                                 </div>
-                                <div className="flex flex-col border border-blue-200 bg-blue-50/40 rounded-xl overflow-hidden">
-                                    <div className="px-4 py-2 bg-blue-100 flex items-center gap-2">
-                                        <FaUser className="text-blue-700 text-sm" />
-                                        <p className="text-xs font-bold text-blue-800">Patient</p>
-                                    </div>
-                                    <div className="flex-1 overflow-y-auto space-y-3 p-3">
-                                        {messages.filter((msg) => msg.senderRole === 'patient').map((msg, idx) => (
-                                            <div key={idx} className="flex flex-col">
-                                                <div className="max-w-[85%] px-4 py-2 rounded-xl text-sm bg-white border border-blue-200 text-slate-800 rounded-tl-sm shadow-sm">
-                                                    {msg.message}
-                                                </div>
-                                                <span className="flex items-center gap-1 text-[10px] text-slate-500 mt-1">
-                                                    <FaUser className="text-[9px]" />
-                                                    {msg.senderName || roomDetail?.patient?.fullName || 'Patient'} ·{' '}
-                                                    {new Date(msg.createdAt || '').toLocaleDateString()} ·{' '}
-                                                    {new Date(msg.createdAt || '').toLocaleTimeString()}
-                                                </span>
-                                            </div>
-                                        ))}
-                                        {messages.filter((m) => m.senderRole === 'patient').length === 0 && (
-                                            <p className="text-slate-400 text-xs text-center py-6">No patient messages.</p>
-                                        )}
-                                    </div>
-                                </div>
-                            </div>
-                        )}
+                            ) : (
+                                <ChatThread
+                                    className="h-full"
+                                    messages={messages}
+                                    rightRole="patient"
+                                    emptyText="No messages in this chat."
+                                />
+                            )}
+                        </div>
+
+                        <div className="flex items-center justify-center gap-2 px-4 py-3 border-t border-slate-100 bg-white text-xs text-slate-400">
+                            <FaLock className="text-[10px]" />
+                            Admin view — read only. Messages are sent by the doctor or patient.
+                        </div>
                     </>
                 )}
             </div>
